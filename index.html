@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4c81">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>PTL QC Monitoring</title>
+<style>
+:root{--blue:#0f4c81;--blue2:#1769aa;--bg:#f4f7fa;--card:#fff;--text:#17212b;--muted:#667085;--green:#198754;--yellow:#f0ad00;--red:#dc3545;--line:#dfe5eb}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0002}
+header h1{font-size:20px;margin:0 0 4px}header p{margin:0;font-size:12px;opacity:.9}
+nav{display:flex;overflow:auto;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:76px;z-index:4}
+nav button{border:0;background:#fff;padding:12px 14px;white-space:nowrap;font-weight:700;color:var(--muted)}
+nav button.active{color:var(--blue);border-bottom:3px solid var(--blue)}
+main{max-width:1000px;margin:auto;padding:14px}
+.page{display:none}.page.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 2px 6px #00000008}
+.kpi{font-size:26px;font-weight:800;margin-top:6px}.label{font-size:12px;color:var(--muted)}
+h2{font-size:18px;margin:8px 0 12px}h3{font-size:15px;margin:0 0 10px}
+label{display:block;font-size:12px;font-weight:700;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cfd7df;border-radius:9px;background:#fff;font-size:14px}
+textarea{min-height:80px;resize:vertical}
+button.primary,button.secondary,button.danger{border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:#fff}.secondary{background:#e9f1f8;color:var(--blue)}.danger{background:#fdebec;color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef4f8;position:sticky;top:0}
+.tablewrap{overflow:auto;max-height:500px;border:1px solid var(--line);border-radius:10px}
+.badge{display:inline-block;padding:4px 7px;border-radius:999px;font-size:11px;font-weight:700}
+.ok{background:#e4f5e9;color:#126b37}.warn{background:#fff4d6;color:#8a6200}.bad{background:#fde5e7;color:#a61e2b}
+.small{font-size:11px;color:var(--muted)}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#17212b;color:#fff;padding:10px 14px;border-radius:9px;display:none;z-index:20;font-size:13px}
+.photo-preview{max-width:140px;max-height:100px;border-radius:8px;margin-top:8px}
+@media(max-width:600px){main{padding:10px}.grid{grid-template-columns:repeat(2,1fr)}th,td{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header>
+<h1>PTL QC Monitoring</h1>
+<p>Monitoring & Controlling Asset Zona PTL • Offline / Local Data</p>
+</header>
+<nav id="nav">
+<button class="active" onclick="showPage('dashboard',this)">Dashboard</button>
+<button onclick="showPage('asset',this)">Asset</button>
+<button onclick="showPage('qc',this)">Daily QC</button>
+<button onclick="showPage('finding',this)">Finding</button>
+<button onclick="showPage('data',this)">Data</button>
+</nav>
+
+<main>
+<section id="dashboard" class="page active">
+<h2>Dashboard</h2>
+<div class="grid">
+<div class="card"><div class="label">Total Asset</div><div class="kpi" id="kAsset">0</div></div>
+<div class="card"><div class="label">Pemeriksaan QC</div><div class="kpi" id="kQC">0</div></div>
+<div class="card"><div class="label">Rata-rata Score</div><div class="kpi" id="kScore">0%</div></div>
+<div class="card"><div class="label">Finding Open</div><div class="kpi" id="kOpen">0</div></div>
+<div class="card"><div class="label">High/Critical</div><div class="kpi" id="kHigh">0</div></div>
+<div class="card"><div class="label">Closed</div><div class="kpi" id="kClosed">0</div></div>
+</div>
+<hr>
+<div class="card">
+<h3>Kontrol Prioritas</h3>
+<div id="priority"></div>
+</div>
+<hr>
+<div class="card">
+<h3>Alur QC Leader</h3>
+<p class="small">1. Pilih/scan Asset ID → 2. Cek fisik & fungsi → 3. Foto jika abnormal → 4. Catat Finding → 5. Tentukan risiko & PIC → 6. Follow-up → 7. Verifikasi Closed.</p>
+</div>
+</section>
+
+<section id="asset" class="page">
+<h2>Master Asset</h2>
+<div class="card">
+<label>Asset ID</label><input id="a_id" placeholder="Contoh: PTL-001">
+<label>Zona</label><input id="a_zone" value="PTL">
+<label>Sub Area</label><input id="a_sub" placeholder="Line 01">
+<label>Jenis Asset</label><input id="a_type" placeholder="Lampu / Fixture / Bracket">
+<label>Deskripsi / Posisi</label><input id="a_desc" placeholder="Fixture ceiling area PTL">
+<label>Qty</label><input id="a_qty" type="number" value="1" min="1">
+<label>Kondisi</label><select id="a_cond"><option>Baik</option><option>Perlu Perhatian</option><option>Rusak</option><option>Hilang</option></select>
+<label>PIC Area</label><input id="a_pic">
+<label>Criticality</label><select id="a_crit"><option>High</option><option>Medium</option><option>Low</option></select>
+<div class="actions"><button class="primary" onclick="addAsset()">Simpan Asset</button><button class="secondary" onclick="seedAssets()">Isi Contoh</button></div>
+</div>
+<hr>
+<div class="tablewrap"><table><thead><tr><th>Asset ID</th><th>Zona</th><th>Sub Area</th><th>Jenis</th><th>Kondisi</th><th>Criticality</th><th>Aksi</th></tr></thead><tbody id="assetTable"></tbody></table></div>
+</section>
+
+<section id="qc" class="page">
+<h2>Daily QC Checklist</h2>
+<div class="card">
+<label>Tanggal</label><input id="q_date" type="date">
+<label>Shift</label><select id="q_shift"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option></select>
+<label>QC Leader</label><input id="q_leader">
+<label>Asset ID</label><select id="q_asset"></select>
+<div class="grid">
+<div><label>Lokasi Sesuai</label><select id="q1"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Kondisi Fisik</label><select id="q2"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Fungsi</label><select id="q3"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Kebersihan</label><select id="q4"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Pengikat / Bracket</label><select id="q5"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Kabel / Connector</label><select id="q6"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Safety Risk</label><select id="q7"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+<div><label>Obstruction Area</label><select id="q8"><option>OK</option><option>NG</option><option>N/A</option></select></div>
+</div>
+<label>Temuan / Catatan</label><textarea id="q_note"></textarea>
+<label>Foto Evidence</label><input id="q_photo" type="file" accept="image/*" capture="environment">
+<div id="q_photo_preview"></div>
+<div class="actions"><button class="primary" onclick="saveQC()">Simpan Pemeriksaan</button></div>
+</div>
+<hr>
+<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Shift</th><th>QC</th><th>Asset</th><th>Score</th><th>Temuan</th></tr></thead><tbody id="qcTable"></tbody></table></div>
+</section>
+
+<section id="finding" class="page">
+<h2>Finding / Action Tracking</h2>
+<div class="card">
+<label>Tanggal Temuan</label><input id="f_date" type="date">
+<label>Zona</label><input id="f_zone" value="PTL">
+<label>Asset ID</label><select id="f_asset"></select>
+<label>Kategori</label><select id="f_cat"><option>Fisik</option><option>Fungsi</option><option>Electrical</option><option>Safety</option><option>Cleanliness</option><option>Missing</option><option>Other</option></select>
+<label>Level Risiko</label><select id="f_risk"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+<label>Temuan</label><textarea id="f_find" placeholder="Contoh: bracket fixture longgar / komponen terlepas"></textarea>
+<label>Root Cause</label><textarea id="f_root"></textarea>
+<label>Action Plan</label><textarea id="f_action"></textarea>
+<label>PIC</label><input id="f_pic">
+<label>Due Date</label><input id="f_due" type="date">
+<label>Status</label><select id="f_status"><option>Open</option><option>On Progress</option><option>Closed</option><option>Escalated</option></select>
+<div class="actions"><button class="primary" onclick="saveFinding()">Simpan Finding</button></div>
+</div>
+<hr>
+<div class="tablewrap"><table><thead><tr><th>ID</th><th>Tanggal</th><th>Asset</th><th>Risiko</th><th>Temuan</th><th>PIC</th><th>Due</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="findingTable"></tbody></table></div>
+</section>
+
+<section id="data" class="page">
+<h2>Data & Backup</h2>
+<div class="card">
+<p class="small">Semua data tersimpan di browser/device ini. Gunakan Export untuk membuat file yang bisa dikirim atau diolah di Excel.</p>
+<div class="actions">
+<button class="primary" onclick="exportCSV('assets')">Download Asset CSV</button>
+<button class="primary" onclick="exportCSV('qc')">Download QC CSV</button>
+<button class="primary" onclick="exportCSV('findings')">Download Finding CSV</button>
+<button class="secondary" onclick="exportAllJSON()">Backup Semua Data</button>
+<label class="secondary" style="display:inline-block;cursor:pointer">Restore JSON <input type="file" id="restore" accept=".json" style="display:none" onchange="restoreJSON(event)"></label>
+<button class="danger" onclick="clearAll()">Hapus Semua Data</button>
+</div>
+</div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const KEY='PTL_QC_APP_V1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"assets":[],"qc":[],"findings":[]}');
+let photoData='';
+
+function save(){localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+function toast(t){let x=document.getElementById('toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',2200)}
+function showPage(id,btn){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');renderAll()}
+function val(id){return document.getElementById(id).value}
+function today(){return new Date().toISOString().slice(0,10)}
+document.getElementById('q_date').value=today();document.getElementById('f_date').value=today();
+
+function addAsset(){
+ let id=val('a_id').trim(); if(!id){toast('Asset ID wajib diisi');return}
+ if(db.assets.some(x=>x.id===id)){toast('Asset ID sudah ada');return}
+ db.assets.push({id,zone:val('a_zone'),sub:val('a_sub'),type:val('a_type'),desc:val('a_desc'),qty:val('a_qty'),cond:val('a_cond'),pic:val('a_pic'),crit:val('a_crit')});
+ save(); toast('Asset tersimpan');
+}
+function seedAssets(){
+ const samples=[
+ {id:'PTL-001',zone:'PTL',sub:'Line 01',type:'Lampu/Fixture',desc:'Fixture ceiling area PTL',qty:1,cond:'Baik',pic:'',crit:'High'},
+ {id:'PTL-002',zone:'PTL',sub:'Line 01',type:'Bracket/Holder',desc:'Bracket pengikat fixture',qty:1,cond:'Baik',pic:'',crit:'High'},
+ {id:'PTL-003',zone:'PTL',sub:'Line 01',type:'Cover/Diffuser',desc:'Cover/pelindung lampu',qty:1,cond:'Baik',pic:'',crit:'Medium'},
+ {id:'PTL-004',zone:'PTL',sub:'Line 01',type:'Kabel/Connector',desc:'Koneksi dan jalur kabel',qty:1,cond:'Baik',pic:'',crit:'High'}];
+ samples.forEach(s=>{if(!db.assets.some(x=>x.id===s.id))db.assets.push(s)});save();toast('Contoh asset ditambahkan')
+}
+function deleteAsset(i){if(confirm('Hapus asset ini?')){db.assets.splice(i,1);save()}}
+function saveQC(){
+ let asset=val('q_asset'); if(!asset){toast('Pilih Asset ID');return}
+ let vals=['q1','q2','q3','q4','q5','q6','q7','q8'].map(val);
+ let ok=vals.filter(x=>x==='OK').length; let score=Math.round(ok/8*100);
+ db.qc.push({date:val('q_date'),shift:val('q_shift'),leader:val('q_leader'),asset,checks:vals,score,note:val('q_note'),photo:photoData});
+ save();toast('Pemeriksaan QC tersimpan');photoData='';
+ document.getElementById('q_photo').value='';document.getElementById('q_photo_preview').innerHTML='';
+}
+function saveFinding(){
+ let asset=val('f_asset'); if(!asset){toast('Pilih Asset ID');return}
+ let id='F-'+String(db.findings.length+1).padStart(4,'0');
+ db.findings.push({id,date:val('f_date'),zone:val('f_zone'),asset,cat:val('f_cat'),risk:val('f_risk'),finding:val('f_find'),root:val('f_root'),action:val('f_action'),pic:val('f_pic'),due:val('f_due'),status:val('f_status'),closed:''});
+ save();toast('Finding tersimpan');
+}
+function closeFinding(i){db.findings[i].status='Closed';db.findings[i].closed=today();save();toast('Finding ditutup')}
+function renderAll(){
+ document.getElementById('kAsset').textContent=db.assets.length;
+ document.getElementById('kQC').textContent=db.qc.length;
+ document.getElementById('kScore').textContent=(db.qc.length?Math.round(db.qc.reduce((a,b)=>a+b.score,0)/db.qc.length):0)+'%';
+ document.getElementById('kOpen').textContent=db.findings.filter(x=>x.status==='Open'||x.status==='On Progress'||x.status==='Escalated').length;
+ document.getElementById('kHigh').textContent=db.findings.filter(x=>x.risk==='High'||x.risk==='Critical').length;
+ document.getElementById('kClosed').textContent=db.findings.filter(x=>x.status==='Closed').length;
+ document.getElementById('priority').innerHTML=[
+  ['Asset Rusak/Hilang',''+db.assets.filter(x=>x.cond==='Rusak'||x.cond==='Hilang').length],
+  ['High/Critical Finding',''+db.findings.filter(x=>x.risk==='High'||x.risk==='Critical').length],
+  ['Finding belum Closed',''+db.findings.filter(x=>x.status!=='Closed').length]
+ ].map(x=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
+ let opts='<option value="">-- Pilih Asset --</option>'+db.assets.map(x=>`<option>${esc(x.id)}</option>`).join('');
+ document.getElementById('q_asset').innerHTML=opts;document.getElementById('f_asset').innerHTML=opts;
+ document.getElementById('assetTable').innerHTML=db.assets.map((x,i)=>`<tr><td><b>${esc(x.id)}</b></td><td>${esc(x.zone)}</td><td>${esc(x.sub)}</td><td>${esc(x.type)}</td><td>${badge(x.cond)}</td><td>${badge(x.crit)}</td><td><button class="danger" onclick="deleteAsset(${i})">Hapus</button></td></tr>`).join('');
+ document.getElementById('qcTable').innerHTML=db.qc.slice().reverse().map(x=>`<tr><td>${x.date}</td><td>${x.shift}</td><td>${esc(x.leader)}</td><td>${esc(x.asset)}</td><td>${badgeScore(x.score)}</td><td>${esc(x.note||'-')}</td></tr>`).join('');
+ document.getElementById('findingTable').innerHTML=db.findings.slice().reverse().map((x,i)=>{let real=db.findings.length-1-i;return `<tr><td>${x.id}</td><td>${x.date}</td><td>${esc(x.asset)}</td><td>${badge(x.risk)}</td><td>${esc(x.finding)}</td><td>${esc(x.pic)}</td><td>${x.due||'-'}</td><td>${badge(x.status)}</td><td>${x.status!=='Closed'?`<button class="secondary" onclick="closeFinding(${real})">Close</button>`:''}</td></tr>`}).join('');
+}
+function badge(x){let cls=(x==='Baik'||x==='OK'||x==='Closed')?'ok':(['Medium','Perlu Perhatian','On Progress'].includes(x)?'warn':'bad');return `<span class="badge ${cls}">${esc(x)}</span>`}
+function badgeScore(x){let cls=x>=90?'ok':x>=75?'warn':'bad';return `<span class="badge ${cls}">${x}%</span>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function csv(rows,headers){
+ let out=[headers.join(',')].concat(rows.map(r=>headers.map(h=>`"${String(r[h]??'').replace(/"/g,'""')}"`).join(','))).join('\\n');
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/csv;charset=utf-8'}));a.download='PTL_'+Date.now()+'.csv';a.click();
+}
+function exportCSV(type){
+ if(type==='assets')csv(db.assets,['id','zone','sub','type','desc','qty','cond','pic','crit']);
+ if(type==='qc'){let rows=db.qc.map(x=>({date:x.date,shift:x.shift,leader:x.leader,asset:x.asset,score:x.score,note:x.note,checks:x.checks.join('|')}));csv(rows,['date','shift','leader','asset','score','note','checks'])}
+ if(type==='findings')csv(db.findings,['id','date','zone','asset','cat','risk','finding','root','action','pic','due','status','closed'])
+ toast('File CSV dibuat');
+}
+function exportAllJSON(){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='PTL_QC_Backup_'+today()+'.json';a.click();toast('Backup JSON dibuat')
+}
+function restoreJSON(e){
+ let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(d.assets&&d.qc&&d.findings){db=d;save();toast('Data berhasil direstore')}else toast('Format backup tidak valid')}catch{toast('File tidak valid')}};r.readAsText(f)
+}
+function clearAll(){if(confirm('Hapus SEMUA data asset, QC, dan finding?')){db={assets:[],qc:[],findings:[]};save();toast('Semua data dihapus')}}
+document.getElementById('q_photo').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{photoData=r.result;document.getElementById('q_photo_preview').innerHTML=`<img class="photo-preview" src="${photoData}">`};r.readAsDataURL(f)});
+renderAll();
+</script>
+</body>
+</html>
